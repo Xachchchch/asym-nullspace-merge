@@ -1,0 +1,215 @@
+\documentclass[12pt]{article}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[OT1]{fontenc}
+\else
+  \usepackage{fontspec}
+  \IfFontExistsTF{TeX Gyre Termes}{\setmainfont{TeX Gyre Termes}}{%
+    \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{Latin Modern Roman}}}
+  \IfFontExistsTF{Latin Modern Mono}{\setmonofont{Latin Modern Mono}}{}
+\fi
+\usepackage[letterpaper,vmargin=0.78in,hmargin=0.91in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,graphicx,xcolor}
+\usepackage[colorlinks=true,allcolors=blue!45!black]{hyperref}
+\hypersetup{
+  pdftitle={What Does Null-Space Projection Preserve in LoRA Merging?},
+  pdfauthor={Khachik Blbulyan},
+  pdfsubject={Layerwise guarantees, checkpoint geometry, and downstream evaluation of asymmetric LoRA merging}
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt}
+\setlength{\textfloatsep}{14pt plus 3pt minus 3pt}
+\setlength{\abovecaptionskip}{7pt}
+\newtheorem{proposition}{Proposition}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\T}{^{\mathsf T}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\captiontext}[1]{\caption{\small #1}}
+\emergencystretch=1.5em
+
+\begin{document}
+\small
+\begin{center}
+{\LARGE\bfseries What Does Null-Space Projection Preserve\\[2pt] in LoRA Merging?\par}
+\vspace{6pt}
+{\large Layerwise Guarantees, Checkpoint Geometry, and a Same-Base Pilot\par}
+\vspace{11pt}
+{\large Khachik Blbulyan\par}
+Faculty of Information Systems, National Polytechnic University of Armenia\\
+\href{mailto:khachblb06@gmail.com}{\nolinkurl{khachblb06@gmail.com}}\\
+Scientific advisor: Dr.\ Varazdat Avetisyan
+\end{center}
+\vspace{3pt}
+
+\begin{abstract}
+Asymmetric LoRA merging keeps a primary update intact and transforms a secondary update before addition. Two-sided null-space projection is the closest secondary update in Frobenius norm that satisfies prescribed input and output constraints. These constraints preserve selected layer responses at shared inputs. A two-layer example shows that both constraints can hold while a prediction changes. Across 168 shared modules from two pinned Qwen2.5-family adapters, two-sided projection retains 99.76\% or 96.86\% of secondary weight energy, depending on which adapter is protected. Eight equivalent rescalings of the primary factors change rank-8 factor-SVD projections by median relative amounts of 11.73\% to 12.57\%. Update SVD remains stable to floating-point precision. In a separate SmolLM2-135M pilot, two-sided projection retains about 86\% of secondary weight energy. Relative to addition on the protected task, projection corrects four AG News predictions and leaves SST-2 predictions unchanged. The single-seed pilot leaves general task-accuracy advantages unresolved.
+\end{abstract}
+
+\section{Introduction}
+Low-Rank Adaptation (LoRA) represents a layer update as the product of two small matrices \cite{hu}. Combining trained adapters can reduce the need to train a separate model for every collection of tasks. In asymmetric merging, one adapter has priority and a second adapter supplies an additional update. A direct sum keeps the coefficient of the primary update at one, but the secondary update can still alter the layer's response on primary inputs.
+
+This study asks what projecting a secondary adapter away from primary weight directions can guarantee. We characterize the local guarantee and give concrete failure cases for stronger behavioral interpretations. The checkpoint audit measures how much energy the second projection removes and how rank-truncated projection responds to equivalent factorizations. A separate same-base classification pilot compares projection with plain and energy-matched addition. Adapter training and held-out evaluation use data. The merging rules operate on weights alone.
+
+\paragraph{Related work.}
+Task Arithmetic adds parameter deltas, TIES trims and resolves coordinate-level sign conflicts, and DARE randomly drops and rescales delta entries before merging \cite{ilharco,yadav,yu}. KnOTS uses a joint SVD to align LoRA updates before merging \cite{stoica}. Orthogonal projection already appears in several settings. OPLoRA uses two-sided constraints on trainable updates with bases derived from frozen pretrained weights \cite{xiong}. NP-LoRA uses dominant singular directions of a priority adapter for asymmetric image-adapter fusion and compares one-sided projections \cite{chen}. NUFILT uses null-space filtering and an additional adaptation step for continual merging \cite{qiu}. Here we study the exact scope of local preservation, how equivalent LoRA factorizations affect a truncated two-sided rule, and what one-sided versus two-sided projection removes from the same secondary update.
+
+\section{Method and local guarantees}\label{sec:method}
+For one shared module, let \(W_0\) be the base weight, \(M=s_mB_mA_m\) the primary update, and \(D=s_pB_pA_p\) the secondary update. Each update is in \(\R^{d_{\rm out}\times d_{\rm in}}\), and the factorization has inner dimension \(r_m\) or \(r_p\). Let \(U\in\R^{d_{\rm out}\times k}\) and \(V\in\R^{d_{\rm in}\times k}\) have orthonormal columns spanning the selected primary output and input spaces. Define \(Q_U=I-UU\T\) and \(Q_V=I-VV\T\). The two-sided rule forms
+\begin{equation}
+W_{\lambda}=W_0+M+\lambda X,\qquad X=Q_UDQ_V .
+\label{eq:rule}
+\end{equation}
+Addition, left-only projection, and right-only projection use \(D\), \(Q_UD\), and \(DQ_V\), respectively, with the same primary coefficient and secondary multiplier \(\lambda\). Two-sided projection acts on the factors via \(B_p'=B_p-U(U\T B_p)\) and \(A_p'=A_p-(A_pV)V\T\), so \(X=s_pB_p'A_p'\) and the dense projectors need never be formed.
+
+\begin{proposition}[Optimality and preservation]\label{prop:nearest}
+The update \(X=Q_UDQ_V\) uniquely minimizes \(\norm{Z-D}_F\) over matrices satisfying \(U\T Z=0\) and \(ZV=0\). At a fixed input \(h\), the layer drift from adding \(X\) is \(\lambda Xh\). It vanishes on \(\operatorname{span}(V)\), and its component in \(\operatorname{span}(U)\) vanishes on every input.
+\end{proposition}
+\begin{proof}
+The feasible set is the range of \(Z\mapsto Q_UZQ_V\). This map is idempotent and self-adjoint for the Frobenius inner product, so it is the orthogonal projector onto that set. The output claims follow from \(XV=0\) and \(U\T X=0\).
+\end{proof}
+Right-only projection already gives invariance on protected inputs. Left-only projection already gives invariance of protected output coordinates. Both identities hold with the two-sided rule. When \(V\) spans the full row space of \(M\), the right constraint alone also implies \(\langle M,X\rangle_F=0\). Thus Frobenius orthogonality by itself cannot establish that an additional projection improved preservation. Projecting on the second side weakly decreases \(\norm{X}_F\), since each orthogonal projection is a contraction.
+
+\paragraph{Energy removed by each side.}
+With \(P_U=UU\T\) and \(P_V=VV\T\), the four blocks \(P_UDP_V\), \(P_UDQ_V\), \(Q_UDP_V\), and \(Q_UDQ_V\) are mutually Frobenius-orthogonal and sum to \(D\). Thus two-sided projection removes the union of the energy in the protected output rows and protected input columns:
+\begin{equation}
+\norm{D}_F^2-\norm{Q_UDQ_V}_F^2
+=\norm{P_UD}_F^2+\norm{DP_V}_F^2-\norm{P_UDP_V}_F^2 .
+\label{eq:energy-decomposition}
+\end{equation}
+The last term is counted by both one-sided removals. In particular, applying left projection after right projection removes exactly \(\norm{P_UDQ_V}_F^2\).
+
+\paragraph{An activation-dependent bound.}
+For a fixed distribution of shared inputs \(h\), use the uncentered second moment \(C=\E[hh\T]\). Then
+\begin{equation}
+\E\norm{W_{\lambda}h-(W_0+M)h}_2^2
+=\lambda^2\tr(XCX\T)
+\leq \lambda^2\norm{X}_2^2\,\E\norm{Q_Vh}_2^2 .
+\label{eq:bound}
+\end{equation}
+The bound follows from \(Xh=XQ_Vh\) and the operator norm inequality. Even zero overlap with the primary update provides no estimate of how much activation energy lies in \(\operatorname{range}(Q_V)\). An end-to-end bound would additionally need to account for changes in inputs caused by earlier layers and for downstream sensitivity.
+
+\paragraph{Two counterexamples.}
+Take \(W_0=0\), \(M=\operatorname{diag}(1,0)\), \(D=\operatorname{diag}(0,1)\), and \(U=V=e_1\). Both constraints hold and \(X=D\). With input \(h=(1,1)\), the fixed linear readout \(w=(1,-2)\) changes its score from \(w\T Mh=1\) to \(w\T(M+X)h=-1\). In a distinct example, let \(D=\operatorname{diag}(\sqrt{0.995},\sqrt{0.005})\) and protect \(e_2\) on both sides. The projection retains 99.5\% of \(\norm{D}_F^2\) while removing the entire secondary response to \(h=e_2\). Both examples are reproduced in the accompanying script.
+
+\section{Which primary basis?}\label{sec:bases}
+The original implementation takes left singular vectors of \(B_m\) and right singular vectors of \(A_m\) separately. With full-column-rank \(B_m\), full-row-rank \(A_m\), nonzero scale, and all directions retained, their spans coincide with the column and row spaces of \(M\). Orthogonal factor-coordinate changes also preserve \(B_mB_m\T\) and \(A_m\T A_m\), giving the same truncated projectors when the relevant cutoff gaps are strict. A general invertible change can alter the projectors. For instance, \(B_m=\operatorname{diag}(2,1)\) and \(A_m=I\) have the same product as \(B_mR\) and \(R^{-1}A_m\) for \(R=\operatorname{diag}(0.1,10)\), yet the leading left singular direction of \(B_m\) switches from \(e_1\) to \(e_2\).
+
+One alternative selects \(U,V\) from the leading singular directions of the update \(M\) itself. An invertible change of factor coordinates leaves \(M\) unchanged. With a strict singular-value gap at \(k\), both selected subspaces and their projectors are uniquely determined by \(M\). At a tie, use a cutoff that includes the full tied block, or make the choice within it explicit. The cutoff may be fixed or chosen via the cumulative sum of squared singular values of \(M\).
+
+\paragraph{Low-rank computation and export.}
+Use thin QR factorizations \(B_m=Q_BR_B\) and \(A_m\T=Q_AR_A\). If \(s_mR_BR_A\T = L\Sigma H\T\), with the right-hand side its SVD, the singular bases of \(M\) follow from \(Q_BL\) and \(Q_AH\) for nonzero singular values. For \(r_m\) no larger than either layer dimension, this costs \(O((d_{\rm in}+d_{\rm out})r_m^2+r_m^3)\). Projection costs \(O(k r_p(d_{\rm in}+d_{\rm out}))\). These costs cover basis formation and factor projection for one pair. Applying the update densely to a base weight incurs dense work.
+
+For a standalone adapter, concatenate the primary and projected secondary factor blocks after absorbing their signed scales. In exact arithmetic the concatenated product equals \(M+\lambda X\). Its stored rank can be \(r_m+r_p\), and using a smaller rank or lower precision can introduce reconstruction error. The current merger protects primary-targeted modules in its merge loop. The experiments below restrict the comparison to modules shared by both checkpoints.
+
+\section{Checkpoint study}\label{sec:experiments}
+\textbf{Checkpoints.} We compare two public Qwen2.5-0.5B-family LoRA checkpoints \cite{mathcard,classcard}. The math adapter has rank 1 and \(\alpha=2\). Its model card names the non-instruction-tuned Qwen2.5-0.5B base. The multilingual classifier has rank 16, \(\alpha=16\), and rank-stabilized scaling, with a 4-bit instruction-tuned base in its metadata. Both snapshots contain 168 matching modules across 24 blocks and seven projection families. We load only the adapter factors. Shape compatibility supports a weight-space comparison, while the base metadata do not establish a shared deployment checkpoint.
+
+\textbf{Protocol.} We reverse which adapter is protected and compare addition, left-only, right-only, and two-sided projection at \(\lambda=1\). Update SVD supplies all active primary directions at each module. With these full-rank factors, full-basis factor projection gives the same mathematical projectors. We work in float64 and normalize each leakage measure, \(\norm{U\T X}_F\) or \(\norm{XV}_F\), by \(\norm{D}_F\). For retention we report \(\sum_\ell \norm{X_\ell}_F^2/\sum_\ell \norm{D_\ell}_F^2\), and separately the median of per-module ratios. Aggregation weights modules by the secondary update's energy. The modules are repeated measurements within one pair of checkpoints.
+
+\begin{table}[!t]
+\centering
+\captiontext{Secondary squared Frobenius norm retained in percent. The first value is the energy-weighted aggregate and the second is the median module. Each column contains the same 168 matched module positions, with the adapter roles reversed.}
+\label{tab:energy}
+\small
+\begin{tabular}{@{}lrr@{}}
+\hline
+Secondary update & Math protected & Classifier protected\\
+\hline
+Addition & \(100.00\,/\,100.00\) & \(100.00\,/\,100.00\)\\
+Left only & \(99.88\,/\,99.82\) & \(98.43\,/\,96.72\)\\
+Right only & \(99.88\,/\,99.91\) & \(98.40\,/\,98.39\)\\
+Two-sided & \(99.76\,/\,99.73\) & \(96.86\,/\,95.47\)\\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Energy and leakage.} In Table~\ref{tab:energy}, adding left projection to the right-only update with the classifier protected reduces aggregate retention by 1.55 percentage points, computed from unrounded values. The shared removal term in Equation~\eqref{eq:energy-decomposition} is 0.026\% of secondary energy with the classifier protected and 0.00018\% with math protected. The two sides therefore remove almost disjoint portions of secondary weight energy in these checkpoints. The smallest per-module two-sided retention is 90.34\% with math protected and 53.25\% with the classifier protected (Figure~\ref{fig:energy}). Right-only projection leaves a median normalized left leakage of 0.181 when the classifier is protected. Two-sided projection reduces both maximum normalized leakages below \(10^{-15}\) in this experiment. The protected rank, the learned subspaces, and the secondary weight spectrum all change when the roles are reversed, so this comparison cannot isolate a causal rank effect.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{asym_nsp_figures/energy_retention.pdf}
+\captiontext{Module-level secondary energy retained by full-rank two-sided projection. A dot shows one module and a dark tick marks the median of each projection family. Both panels use the same horizontal scale.}
+\label{fig:energy}
+\end{figure}
+
+\textbf{Factor-coordinate sensitivity.} We protect the rank-16 classifier, apply \(B_m\mapsto B_mR\) and \(A_m\mapsto R^{-1}A_m\), and compare the projected math update before and after this change at \(k\in\{1,2,4,8,16\}\). The same diagonal \(R\) is used at every module, with the eight exponents \((-2,-1,0,1,2,-2,-1,0)\) repeated twice as powers of two. Its condition number is 16. We measure the Frobenius norm of the difference between the two projected updates, divided by the norm of the original secondary update.
+
+Figure~\ref{fig:sensitivity} shows a median change of 11.78\% and an interquartile range of 9.46\% to 15.84\% for separate factor SVDs at \(k=8\). At \(k=2\), one module changes by 45.68\%. The maximum update-SVD discrepancy across all five cutoffs and all modules is \(2.52\times10^{-15}\). The maximum factor-SVD discrepancy drops to \(2.16\times10^{-15}\) at full rank.
+
+\textbf{Reparameterization controls.} At \(k=8\), we permute the same diagonal entries eight times, keeping the condition number at 16. Across these trials the median change over modules ranges from 11.73\% to 12.57\% for factor SVD. The maximum over all modules and trials is 44.96\%. With four orthogonal changes of factor coordinates drawn by QR factorization of Gaussian matrices, the maximum factor-SVD change is \(1.4\times10^{-13}\). The maximum update-SVD change over all 12 controls is \(1.6\times10^{-14}\), and the represented primary updates agree to within \(1.6\times10^{-15}\) in relative Frobenius norm. These controls vary the coordinate change on the same checkpoint pair.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{asym_nsp_figures/factor_sensitivity.pdf}
+\captiontext{Effect of reparameterizing the protected classifier while preserving its represented update. At truncated ranks, factor SVD produces different projected secondary updates. At full rank, both approaches agree with their corresponding reparameterized versions to float64 precision. IQR denotes the interquartile range across modules.}
+\label{fig:sensitivity}
+\end{figure}
+
+\section{Same-base classification pilot}\label{sec:same-base}
+\textbf{Protocol.} We train two independent rank-8 LoRA adapters from the same unquantized SmolLM2-135M revision \cite{smollm}. The tasks are binary SST-2 sentiment \cite{sst} and four-way AG News topic classification \cite{agnews}. Each adapter targets the query and value projections in all 30 transformer blocks, giving 60 shared modules. We sample 256 class-balanced examples per task from its training split after excluding normalized exact-text matches to the corresponding held-out split. Each adapter trains for two epochs with AdamW, a learning rate of 0.001, batch size 16, and LoRA scale one. The classification loss is restricted to single-token letter choices at the end of prompts capped at 128 tokens. Training and evaluation use float32 on CPU.
+
+We evaluate 128 class-balanced examples each from the labeled SST-2 validation split and the official AG News test split. All variants use identical example IDs and prompts. We compare the frozen base, the isolated adapters, and five merges in each priority direction. The projected merges use all active singular directions of the primary update and secondary coefficient one. The energy-matched addition control multiplies the unprojected secondary update by the square root of the two-sided retained energy, computed across modules. The pilot uses a single training seed and fixed settings. The paired 95\% percentile intervals resample held-out examples within each class 10,000 times, conditional on the trained checkpoints.
+
+\begin{table}[!ht]
+\centering
+\captiontext{Held-out accuracy in percent for the same-base pilot. Each task has 128 matched examples per variant. The final column gives the percent of aggregate secondary squared Frobenius norm retained by each merge.}
+\label{tab:downstream}
+\small
+\begin{tabular}{@{}llrrr@{}}
+\hline
+Primary & Variant & SST-2 & AG News & Energy \\
+\hline
+ & Base & 46.88 & 26.56 & --- \\
+ & SST-2 adapter & 52.34 & 25.00 & --- \\
+ & AG News adapter & 50.00 & 49.22 & --- \\
+\hline
+SST-2 & Addition & 50.00 & 50.00 & 100.00 \\
+ & Left only & 50.00 & 49.22 & 89.68 \\
+ & Right only & 50.00 & 50.00 & 96.33 \\
+ & Two-sided & 50.00 & 49.22 & 86.40 \\
+ & Energy-matched addition & 50.00 & 48.44 & 86.40 \\
+\hline
+AG News & Addition & 50.00 & 50.00 & 100.00 \\
+ & Left only & 50.00 & 52.34 & 88.59 \\
+ & Right only & 50.00 & 50.00 & 96.59 \\
+ & Two-sided & 50.00 & 53.12 & 85.61 \\
+ & Energy-matched addition & 50.00 & 50.00 & 85.61 \\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Results.} The isolated adapters score 52.34\% on SST-2 and 49.22\% on AG News, respectively (Table~\ref{tab:downstream}). With SST-2 protected, all merges reach 50.00\% on that task. Relative to its isolated adapter, the two-sided merge gains two correct predictions and loses five, a difference of \(-2.34\) percentage points (paired 95\% interval \([-6.25,1.56]\)). With AG News protected, two-sided projection gains eight and loses three relative to its isolated adapter, a difference of \(+3.91\) points (\([-0.78,8.59]\)).
+
+With AG News protected, two-sided projection gains four correct predictions and loses none against either addition control. The difference is \(+3.13\) points (paired percentile interval \([0.78,6.25]\)). With only four discordant predictions, the exact two-sided McNemar test gives \(p=0.125\) for either comparison. The small number of changes makes this comparison exploratory. With SST-2 protected, both addition controls and the two-sided merge make identical SST-2 predictions.
+
+\section{Discussion and conclusion}
+Two-sided null-space projection gives exact local constraints on a priority adapter's selected spaces. The checkpoint measurements show that high aggregate retention can coexist with substantial changes in individual modules. The reparameterization controls identify when the represented update provides a more stable projection basis than its stored factors. The pilot shows why downstream comparisons need paired predictions even when two models achieve the same accuracy. A larger study could distinguish training-seed variation from test-sampling variation, tune \(k\) and \(\lambda\) on independent validation data under a common search budget, and measure activation energy outside \(V\) on identical input prefixes.
+
+\section*{Limitations}
+The checkpoint evaluation covers one adapter pair and a fixed set of reparameterizations. The checkpoint metadata name different base variants. The downstream pilot uses a different model family, a single training seed, and two small balanced evaluation subsets. Its intervals capture sampling uncertainty on fixed checkpoints. The isolated SST-2 adapter scores close to chance, which limits what this pilot can establish about retaining a strong primary capability. No non-inferiority margin was specified.
+
+\paragraph{Reproducibility.}
+The accompanying artifact includes pinned snapshot identifiers, SHA-256 checksums, per-module measurements, and CPU scripts for the geometry checks and figures. It also records model and dataset revisions, prompt and training code, sampled training indices, and paired held-out predictions for the pilot. The reference implementation is available in the \href{https://github.com/Xachchchch/asym-nullspace-merge}{Asym-NSP repository}.
+
+\clearpage
+\begin{thebibliography}{13}
+\small
+\raggedright
+\setlength{\itemsep}{2pt}
+\bibitem{hu} Edward J. Hu et al. \href{https://arxiv.org/abs/2106.09685}{LoRA: Low-Rank Adaptation of Large Language Models}. ICLR, 2022.
+\bibitem{ilharco} Gabriel Ilharco et al. \href{https://arxiv.org/abs/2212.04089}{Editing Models with Task Arithmetic}. ICLR, 2023.
+\bibitem{yadav} Prateek Yadav et al. \href{https://arxiv.org/abs/2306.01708}{TIES-Merging: Resolving Interference When Merging Models}. NeurIPS, 2023.
+\bibitem{yu} Le Yu et al. \href{https://arxiv.org/abs/2311.03099}{Language Models are Super Mario: Absorbing Abilities from Homologous Models as a Free Lunch}. ICML, 2024.
+\bibitem{stoica} George Stoica, Pratik Ramesh, Boglarka Ecsedi, Leshem Choshen, and Judy Hoffman. \href{https://arxiv.org/abs/2410.19735}{Model merging with SVD to tie the Knots}. ICLR, 2025.
+\bibitem{xiong} Yifeng Xiong and Xiaohui Xie. \href{https://arxiv.org/abs/2510.13003}{OPLoRA: Orthogonal Projection LoRA Prevents Catastrophic Forgetting during Parameter-Efficient Fine-Tuning}. AAAI, 2026.
+\bibitem{chen} Chuheng Chen, Xiaofei Zhou, Geyuan Zhang, Yong Huang, and Gang Xiong. \href{https://arxiv.org/abs/2511.11051v4}{NP-LoRA: Null Space Projection for Subject-Style LoRA Fusion}. arXiv:2511.11051v4, 2026.
+\bibitem{qiu} Zihuan Qiu et al. \href{https://arxiv.org/abs/2509.21413v2}{Null-Space Filtering for Data-Free Continual Model Merging: Preserving Stability, Promoting Plasticity}. ICLR, 2026.
+\bibitem{mathcard} xue10. \href{https://huggingface.co/xue10/qwen2.5-0.5B-MathInstruct-lora/tree/8a7bf539d5417ac4c7174930a2c4987ea653810c}{qwen2.5-0.5B-MathInstruct-lora}. Hugging Face model repository, revision \texttt{8a7bf539}.
+\bibitem{classcard} 1shoomun. \href{https://huggingface.co/1shoomun/Multilingual-classifier-qwen-2.5-0.5b-lora/tree/4c44e1cd1c06733a226b45812bb6f6c09a17378f}{Multilingual-classifier-qwen-2.5-0.5b-lora}. Hugging Face model repository, revision \texttt{4c44e1cd}.
+\bibitem{smollm} Loubna Ben Allal et al. \href{https://arxiv.org/abs/2502.02737}{SmolLM2: When Smol Goes Big -- Data-Centric Training of a Small Language Model}. arXiv:2502.02737, 2025.
+\bibitem{sst} Richard Socher et al. \href{https://aclanthology.org/D13-1170/}{Recursive Deep Models for Semantic Compositionality Over a Sentiment Treebank}. EMNLP, 2013.
+\bibitem{agnews} Xiang Zhang, Junbo Zhao, and Yann LeCun. \href{https://arxiv.org/abs/1509.01626}{Character-level Convolutional Networks for Text Classification}. NeurIPS, 2015.
+\end{thebibliography}
+\end{document}

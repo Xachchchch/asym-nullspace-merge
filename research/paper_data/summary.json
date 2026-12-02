@@ -1,0 +1,240 @@
+{
+  "environment": {
+    "python": "3.12.12",
+    "numpy": "2.3.4"
+  },
+  "snapshots": {
+    "math": {
+      "repository": "xue10/qwen2.5-0.5B-MathInstruct-lora",
+      "revision": "8a7bf539d5417ac4c7174930a2c4987ea653810c",
+      "base_model_metadata": "D:/models/Qwen2.5-0.5B",
+      "rank": 1,
+      "alpha": 2,
+      "use_rslora": false,
+      "scale": 2.0,
+      "modules": 168,
+      "config_sha256": "a5e55fffcf41ba3ca0f5cc944a38bd8af9dfe65676de3a324060b8193ab592be",
+      "weights_sha256": "abdf7e2ce7c37656b704c48d89dd3c7ded51b112967e245d83b18b78061e48fe"
+    },
+    "classifier": {
+      "repository": "1shoomun/Multilingual-classifier-qwen-2.5-0.5b-lora",
+      "revision": "4c44e1cd1c06733a226b45812bb6f6c09a17378f",
+      "base_model_metadata": "unsloth/qwen2.5-0.5b-instruct-bnb-4bit",
+      "rank": 16,
+      "alpha": 16,
+      "use_rslora": true,
+      "scale": 4.0,
+      "modules": 168,
+      "config_sha256": "4cd2e4cec9ac20f0cb8f66f35f65b1b7aa59b9332054c38d170a8b6ff21e2eab",
+      "weights_sha256": "36239562ecd0d2864f67b6c5017e61851b9b359df1d22ea2e94daef3c7e27567"
+    }
+  },
+  "energy": {
+    "math": {
+      "add": {
+        "num_modules": 168,
+        "aggregate_retained_energy": 1.0,
+        "retained_energy_min_q1_median_q3_max": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "max_left_leakage": 0.30939955351805026,
+        "max_right_leakage": 0.06271965192586136,
+        "median_left_leakage": 0.041834899301291285,
+        "median_right_leakage": 0.029760806454012002
+      },
+      "left": {
+        "num_modules": 168,
+        "aggregate_retained_energy": 0.9987632549160836,
+        "retained_energy_min_q1_median_q3_max": [
+          0.9042719162828313,
+          0.9943054497324247,
+          0.9982498193981993,
+          0.9995778907796967,
+          0.999937457177013
+        ],
+        "max_left_leakage": 1.9454496688228426e-16,
+        "max_right_leakage": 0.06263815361624589,
+        "median_left_leakage": 2.9374665484114805e-17,
+        "median_right_leakage": 0.029558220491542248
+      },
+      "right": {
+        "num_modules": 168,
+        "aggregate_retained_energy": 0.9987930668573278,
+        "retained_energy_min_q1_median_q3_max": [
+          0.9960662452622986,
+          0.9985395343437793,
+          0.9991142790242191,
+          0.9994831888845258,
+          0.9999583241033534
+        ],
+        "max_left_leakage": 0.30936230455956,
+        "max_right_leakage": 8.790380560240392e-17,
+        "median_left_leakage": 0.04183020894739829,
+        "median_right_leakage": 3.183224134227643e-17
+      },
+      "two-sided": {
+        "num_modules": 168,
+        "aggregate_retained_energy": 0.9975581607725917,
+        "retained_energy_min_q1_median_q3_max": [
+          0.9034221651500877,
+          0.9931213812945602,
+          0.9973247942913318,
+          0.9983153045593228,
+          0.9995826784901056
+        ],
+        "max_left_leakage": 1.939864386386557e-16,
+        "max_right_leakage": 8.790030586816836e-17,
+        "median_left_leakage": 2.936958545550447e-17,
+        "median_right_leakage": 3.17331759750443e-17
+      }
+    },
+    "classifier": {
+      "add": {
+        "num_modules": 168,
+        "aggregate_retained_energy": 1.0,
+        "retained_energy_min_q1_median_q3_max": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "max_left_leakage": 0.6755353099972229,
+        "max_right_leakage": 0.182947856753676,
+        "median_left_leakage": 0.18122549976072327,
+        "median_right_leakage": 0.12675494986839086
+      },
+      "left": {
+        "num_modules": 168,
+        "aggregate_retained_energy": 0.984285244313644,
+        "retained_energy_min_q1_median_q3_max": [
+          0.5436520449469558,
+          0.8957851551071618,
+          0.9671525913848278,
+          0.9926240409281911,
+          0.998705704892215
+        ],
+        "max_left_leakage": 9.472791260649636e-16,
+        "max_right_leakage": 0.1720065280189854,
+        "median_left_leakage": 2.170245891628397e-16,
+        "median_right_leakage": 0.12044586128497256
+      },
+      "right": {
+        "num_modules": 168,
+        "aggregate_retained_energy": 0.9840412491138922,
+        "retained_energy_min_q1_median_q3_max": [
+          0.9665300817092369,
+          0.9795820130009291,
+          0.9839331547271554,
+          0.9887010126743653,
+          0.9987265876517812
+        ],
+        "max_left_leakage": 0.6685587591883426,
+        "max_right_leakage": 3.525311846114104e-16,
+        "median_left_leakage": 0.1808826773138374,
+        "median_right_leakage": 1.6300781779914094e-16
+      },
+      "two-sided": {
+        "num_modules": 168,
+        "aggregate_retained_energy": 0.9685869811295451,
+        "retained_energy_min_q1_median_q3_max": [
+          0.5324809602783628,
+          0.8808018561514516,
+          0.9546549721481976,
+          0.974633710783245,
+          0.9885869995687657
+        ],
+        "max_left_leakage": 9.374961571285047e-16,
+        "max_right_leakage": 3.519955601420013e-16,
+        "median_left_leakage": 2.1668842859164642e-16,
+        "median_right_leakage": 1.5587966054432484e-16
+      }
+    }
+  },
+  "reparameterization": {
+    "1": {
+      "factor_q1_median_q3": [
+        0.03465971874395368,
+        0.05893269691561219,
+        0.08417454223547459
+      ],
+      "factor_max": 0.3355409489798205,
+      "delta_max": 2.518614935004385e-15,
+      "primary_max": 1.5189668514296342e-15
+    },
+    "2": {
+      "factor_q1_median_q3": [
+        0.057182853405464806,
+        0.0813863673756929,
+        0.11960516097143897
+      ],
+      "factor_max": 0.45681400929462956,
+      "delta_max": 2.0397963489876915e-15,
+      "primary_max": 1.5189668514296342e-15
+    },
+    "4": {
+      "factor_q1_median_q3": [
+        0.08359912240433287,
+        0.1046545896983054,
+        0.1519771757784775
+      ],
+      "factor_max": 0.39970663249705785,
+      "delta_max": 2.4655771185861276e-15,
+      "primary_max": 1.5189668514296342e-15
+    },
+    "8": {
+      "factor_q1_median_q3": [
+        0.09461696687284021,
+        0.11780868999865111,
+        0.15844684746368748
+      ],
+      "factor_max": 0.33399639986848245,
+      "delta_max": 2.1716389482563304e-15,
+      "primary_max": 1.5189668514296342e-15
+    },
+    "16": {
+      "factor_q1_median_q3": [
+        6.274197794819983e-16,
+        8.091010481483614e-16,
+        1.101107527676676e-15
+      ],
+      "factor_max": 2.1500994652622592e-15,
+      "delta_max": 2.4346956508087543e-15,
+      "primary_max": 1.5189668514296342e-15
+    }
+  },
+  "counterexamples": {
+    "orthogonality_without_prediction_preservation": {
+      "left_leakage": 0.0,
+      "right_leakage": 0.0,
+      "master_logit": 1.0,
+      "merged_logit": -1.0,
+      "note": "Failure already occurs in a two-layer linear model."
+    },
+    "truncated_factor_basis_dependence": {
+      "same_master_update_error": 0.0,
+      "output_only_factor_projection_difference": 1.4142135623730951,
+      "delta_svd_two_sided_difference": 0.0,
+      "note": "Truncation matters; full active row/column spaces are invariant."
+    },
+    "energy_is_not_task_retention": {
+      "squared_frobenius_energy_retained": 0.9950000000000001,
+      "task_signal_before": 0.07071067811865475,
+      "task_signal_after": 0.0
+    },
+    "weights_do_not_identify_task_risk": {
+      "aligned_task_local_squared_drift": 0.0,
+      "unaligned_task_local_squared_drift": 9.0
+    },
+    "conditional_input_alignment_bound": {
+      "empirical_second_moment_tail": 9.108062910771935,
+      "local_squared_drift": 102.54042208977837,
+      "upper_bound": 285.21179746415817
+    },
+    "soft_two_sided_quadratic_stationarity": 5.561946577567963e-17
+  }
+}

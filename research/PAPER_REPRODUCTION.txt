@@ -1,0 +1,89 @@
+WHAT DOES NULL-SPACE PROJECTION PRESERVE IN LORA MERGING?
+Reproduction and submission notes
+
+Evidence included
+-----------------
+The paper reports a CPU-only analysis of two pinned Qwen2.5-family adapter
+checkpoints. The archived CSV files contain every module result. The JSON
+records checkpoint revisions, SHA-256 hashes and the reported summaries.
+The adapter checkpoints retain their original model-card licenses and are
+downloaded from their authors' repositories.
+
+The older diploma reported GSM8K and ARC-Easy scores. The supplied workspace
+did not contain the raw paired predictions or a complete record of that run.
+The checkpoint model cards identify different base variants, and ARC-Easy
+does not measure the secondary adapter's stated multilingual-classification
+task. The revised manuscript reports the verified weight-space study and a
+separate SmolLM2-135M pilot on SST-2 and AG News.
+
+Reproduce the measurements and figures
+--------------------------------------
+The commands below are for the extracted source archive. In the repository,
+the same Python files and paper_data directory are under research/.
+
+  python -m pip install numpy==2.3.4 safetensors==0.8.0 matplotlib==3.10.8 huggingface-hub==1.28.0
+  hf download xue10/qwen2.5-0.5B-MathInstruct-lora adapter_config.json adapter_model.safetensors --revision 8a7bf539d5417ac4c7174930a2c4987ea653810c
+  hf download 1shoomun/Multilingual-classifier-qwen-2.5-0.5b-lora adapter_config.json adapter_model.safetensors --revision 4c44e1cd1c06733a226b45812bb6f6c09a17378f
+  python anc/audit_lora_geometry.py --output-dir anc/paper_data
+  python anc/check_gauge_controls.py --output anc/paper_data/gauge_controls.json
+  python anc/plot_lora_geometry.py --data anc/paper_data --output asym_nsp_figures
+
+If the files are in a custom Hugging Face cache, pass --hub-cache to the audit.
+You can also supply --math-snapshot and --classifier-snapshot with the two
+local directories. The audit uses float64, and last digits of very small
+residuals may vary with the NumPy BLAS/LAPACK build. It checks the reduced
+linear algebra against dense calculations on a small synthetic example.
+To regenerate the figures directly from the archived measurements, run the
+plot command alone. No checkpoints are needed for plotting.
+
+The shared energy removed by both one-sided rules is
+1 - E_left - E_right + E_two, using the unrounded aggregate retained fractions
+in paper_data/summary.json. Gauge-control seeds, diagonal permutations, and
+summary statistics are recorded in paper_data/gauge_controls.json.
+
+Reproduce the same-base pilot
+----------------------------
+The reported experiment used Python 3.13 and PyTorch 2.7.1 on CPU in float32.
+Use an isolated environment. From the extracted archive, create pilot-run
+and copy anc/same_base_results/revisions.json into it. In the repository,
+replace anc/ with research/ in these commands.
+
+  python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+  python -m pip install transformers==4.52.4 datasets==3.6.0 huggingface-hub==0.32.4 safetensors==0.5.3 numpy==2.2.6
+  python anc/run_same_base_study.py --model HuggingFaceTB/SmolLM2-135M --output-dir pilot-run --seed 17291 --train-count 256 --sst2-count 128 --news-count 128 --batch-size 16
+
+The archived summary contains training row indices and exact package
+versions. The predictions CSV contains the paired held-out labels by
+variant, task, and source row. Recompute the paired contrasts with
+paired_change in run_same_base_study.py. The trained weights and source
+dataset text are not included in this archive.
+
+Build the manuscript
+--------------------
+Run a standard LaTeX build from the extracted archive root. The download
+already includes the two vector figure PDFs and an inline bibliography.
+
+  latexmk -pdf asym_nsp_paper.tex
+
+The supplied PDF was compiled with Tectonic (XeTeX). Tectonic can also build
+the source directly with its TeX bundle.
+
+Before submission
+-----------------
+The manuscript uses an English technical-report format. Confirm the author
+list, affiliation, correspondence address and advisor credit with your
+advisor or collaborators before uploading. Match the chosen venue's template,
+page limit, review anonymity and disclosure rules. Make the paper and code
+anonymous when the venue requires double-anonymous review.
+
+For a public preprint, consult the arXiv source-upload and author requirements.
+For ACL Rolling Review, consult the author guidelines, the anonymous ACL
+template, the length rules and the required Responsible NLP checklist.
+
+  https://info.arxiv.org/help/submit/index.html
+  https://aclrollingreview.org/cfp
+  https://aclrollingreview.org/authorchecklist
+
+The pilot covers one training seed and two balanced held-out subsets. A
+broader task-retention claim needs replicated training seeds, a stronger
+primary adapter, and independent validation for any merge tuning.
